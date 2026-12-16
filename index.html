@@ -5,12 +5,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RBT SMART CLASS - QR Scanner</title>
-
   <script src="https://unpkg.com/html5-qrcode"></script>
-
   <style>
     * { box-sizing: border-box; }
-
     body {
       margin: 0;
       padding: 20px;
@@ -19,7 +16,6 @@
       color: white;
       text-align: center;
     }
-
     .container {
       max-width: 500px;
       margin: 20px auto;
@@ -27,9 +23,8 @@
       background: #142b49;
       border-radius: 18px;
     }
-
-    h1 { color: #42e6d0; }
-
+    h1 { color: #42e6d0; margin-bottom: 6px; }
+    h2 { margin-top: 0; font-size: 18px; color: #d5e8f7; }
     input {
       width: 100%;
       padding: 13px;
@@ -38,13 +33,12 @@
       border: none;
       font-size: 16px;
     }
-
     label {
       display: block;
       text-align: left;
       color: #b9d5e8;
+      font-weight: bold;
     }
-
     button {
       width: 100%;
       padding: 14px;
@@ -57,22 +51,20 @@
       cursor: pointer;
       margin-top: 8px;
     }
-
     #reader {
       width: 100%;
       margin-top: 20px;
       overflow: hidden;
       border-radius: 12px;
     }
-
     #status {
       margin-top: 18px;
       line-height: 1.5;
       color: #42e6d0;
+      font-weight: bold;
     }
   </style>
 </head>
-
 <body>
   <div class="container">
     <h1>RBT SMART CLASS</h1>
@@ -80,16 +72,15 @@
     <p>Imbas QR pada buku latihan murid</p>
 
     <label>Nama kelas</label>
-    <input id="kelas" type="text"
-      placeholder="Contoh: 2 BESTARI">
+    <input id="kelas" type="text" placeholder="Contoh: 2 BESTARI">
 
     <label>Tarikh kehadiran</label>
     <input id="tarikh" type="date">
 
-    <button onclick="mulaImbas()">BUKA KAMERA</button>
+    <button id="btnMula" onclick="mulaImbas()">BUKA KAMERA</button>
 
     <div id="reader"></div>
-    <div id="status">Sila pilih kelas dan tarikh dahulu.</div>
+    <div id="status">Sila isi kelas dan tarikh dahulu.</div>
   </div>
 
   <script>
@@ -99,12 +90,16 @@
     let scanner = null;
     let sedangProses = false;
 
-    // Tetapkan tarikh hari ini
+    // Tetapkan tarikh hari ini (YYYY-MM-DD)
     document.getElementById("tarikh").value =
       new Date().toLocaleDateString("en-CA");
 
+    // Ingat nama kelas terakhir yang ditaip guru
+    const savedClass = localStorage.getItem("rbt_last_class");
+    if (savedClass) document.getElementById("kelas").value = savedClass;
+
     async function mulaImbas() {
-      const kelas = document.getElementById("kelas").value.trim();
+      const kelas = document.getElementById("kelas").value.trim().toUpperCase();
       const tarikh = document.getElementById("tarikh").value;
 
       if (!kelas || !tarikh) {
@@ -113,14 +108,21 @@
         return;
       }
 
+      localStorage.setItem("rbt_last_class", kelas);
+
       if (typeof Html5Qrcode === "undefined") {
         document.getElementById("status").textContent =
-          "Komponen kamera gagal dimuatkan. Semak internet.";
+          "Komponen kamera gagal dimuatkan. Semak sambungan internet.";
         return;
       }
 
       try {
+        if (scanner) {
+          try { if (scanner.isScanning) await scanner.stop(); } catch (e) {}
+        }
+
         scanner = new Html5Qrcode("reader");
+        sedangProses = false;
 
         document.getElementById("status").textContent =
           "Memulakan kamera...";
@@ -128,20 +130,19 @@
         await scanner.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 230, height: 230 } },
-
           async function(token) {
             if (sedangProses) return;
             sedangProses = true;
 
             document.getElementById("status").textContent =
-              "QR berjaya diimbas. Menghantar rekod...";
+              "QR berjaya diimbas. Menghantar rekod ke RBT SMART CLASS...";
 
             try {
               await scanner.stop();
-            } catch(e) {}
+            } catch (e) {}
 
             const url = new URL(APP_URL);
-            url.searchParams.set("scanToken", token);
+            url.searchParams.set("scanToken", token.trim());
             url.searchParams.set("scanDate", tarikh);
             url.searchParams.set("scanClass", kelas);
 
@@ -152,10 +153,9 @@
         document.getElementById("status").textContent =
           "Kamera aktif. Halakan QR murid ke dalam bingkai.";
 
-      } catch(error) {
+      } catch (error) {
         document.getElementById("status").textContent =
-          "Kamera tidak dapat dibuka. Benarkan akses kamera pada pelayar. " +
-          error;
+          "Kamera tidak dapat dibuka. Benarkan akses kamera pada pelayar. " + error;
       }
     }
   </script>
