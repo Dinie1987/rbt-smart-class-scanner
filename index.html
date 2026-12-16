@@ -4,11 +4,160 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RBT SMART CLASS Scanner</title>
+  <title>RBT SMART CLASS - QR Scanner</title>
+
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: Arial, sans-serif;
+      background: #0b1b35;
+      color: white;
+      text-align: center;
+    }
+
+    .container {
+      max-width: 500px;
+      margin: 20px auto;
+      padding: 25px;
+      background: #142b49;
+      border-radius: 18px;
+    }
+
+    h1 { color: #42e6d0; }
+
+    input {
+      width: 100%;
+      padding: 13px;
+      margin: 8px 0 16px;
+      border-radius: 8px;
+      border: none;
+      font-size: 16px;
+    }
+
+    label {
+      display: block;
+      text-align: left;
+      color: #b9d5e8;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 9px;
+      background: #19cbb5;
+      color: #06243a;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    #reader {
+      width: 100%;
+      margin-top: 20px;
+      overflow: hidden;
+      border-radius: 12px;
+    }
+
+    #status {
+      margin-top: 18px;
+      line-height: 1.5;
+      color: #42e6d0;
+    }
+  </style>
 </head>
-<body style="font-family:Arial;text-align:center;padding:40px;background:#0b1b35;color:white">
-  <h1>RBT SMART CLASS</h1>
-  <h2>QR SCANNER</h2>
-  <p>Laman pengimbas QR berjaya dibuka!</p>
+
+<body>
+  <div class="container">
+    <h1>RBT SMART CLASS</h1>
+    <h2>QR SCANNER</h2>
+    <p>Imbas QR pada buku latihan murid</p>
+
+    <label>Nama kelas</label>
+    <input id="kelas" type="text"
+      placeholder="Contoh: 2 BESTARI">
+
+    <label>Tarikh kehadiran</label>
+    <input id="tarikh" type="date">
+
+    <button onclick="mulaImbas()">BUKA KAMERA</button>
+
+    <div id="reader"></div>
+    <div id="status">Sila pilih kelas dan tarikh dahulu.</div>
+  </div>
+
+  <script>
+    const APP_URL =
+      "https://script.google.com/a/macros/moe-dl.edu.my/s/AKfycbwQkpa0YwC8UZ12xmr4fIRJ-3AcKsUpoo3_ZwITlW2NmeXquyz1VIbEpeSToMeBKKtf/exec";
+
+    let scanner = null;
+    let sedangProses = false;
+
+    // Tetapkan tarikh hari ini
+    document.getElementById("tarikh").value =
+      new Date().toLocaleDateString("en-CA");
+
+    async function mulaImbas() {
+      const kelas = document.getElementById("kelas").value.trim();
+      const tarikh = document.getElementById("tarikh").value;
+
+      if (!kelas || !tarikh) {
+        document.getElementById("status").textContent =
+          "Sila isi nama kelas dan tarikh.";
+        return;
+      }
+
+      if (typeof Html5Qrcode === "undefined") {
+        document.getElementById("status").textContent =
+          "Komponen kamera gagal dimuatkan. Semak internet.";
+        return;
+      }
+
+      try {
+        scanner = new Html5Qrcode("reader");
+
+        document.getElementById("status").textContent =
+          "Memulakan kamera...";
+
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 230, height: 230 } },
+
+          async function(token) {
+            if (sedangProses) return;
+            sedangProses = true;
+
+            document.getElementById("status").textContent =
+              "QR berjaya diimbas. Menghantar rekod...";
+
+            try {
+              await scanner.stop();
+            } catch(e) {}
+
+            const url = new URL(APP_URL);
+            url.searchParams.set("scanToken", token);
+            url.searchParams.set("scanDate", tarikh);
+            url.searchParams.set("scanClass", kelas);
+
+            window.location.href = url.toString();
+          }
+        );
+
+        document.getElementById("status").textContent =
+          "Kamera aktif. Halakan QR murid ke dalam bingkai.";
+
+      } catch(error) {
+        document.getElementById("status").textContent =
+          "Kamera tidak dapat dibuka. Benarkan akses kamera pada pelayar. " +
+          error;
+      }
+    }
+  </script>
 </body>
 </html>
